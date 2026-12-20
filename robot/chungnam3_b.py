@@ -19,17 +19,26 @@ def main(st,end):
         for dex in move:
             p=ast[dex]
             if not p or dex!=ast.index(p):continue
-            p2=2 if p>4 else 1
-            if dex>=7 and (dex==end.index(p) or any(ast[dex-7:dex-7+p2])):continue
+            # 첫 칸에서 마지막 칸까지의 거리. 한 칸짜리는 0, 눕힌 팩은 1
+            p2=1 if p>4 else 0
+            # 아래층 팩은 목표에 있거나, 첫 칸·마지막 칸 바로 위가 차 있으면 건너뜀
+            if dex>=7 and (dex==end.index(p) or ast[dex-7] or ast[dex-7+p2]):continue
             asf=list(ast)
-            asf[dex:dex+p2]=[0]*p2
+            # p2가 0이면 같은 칸, 1이면 오른쪽 칸까지 비움
+            asf[dex]=asf[dex+p2]=0
             for dif in move:
-                if dif==dex or dif%7+p2>7 or any(asf[dif:dif+p2]):continue
+                # 마지막 칸의 열 번호가 7 이상이면 층 경계를 넘음
+                if dif==dex or dif%7+p2>=7:continue
+                # 도착지의 첫 칸과 마지막 칸이 비어 있어야 함
+                if asf[dif] or asf[dif+p2]:continue
                 if dif<7:
-                    if 0 in asf[dif+7:dif+7+p2]:continue
-                    if p2==2 and (asf[dif+7]>4)!=(asf[dif+8]>4):continue
+                    # a는 첫 칸 바로 아래, b는 마지막 칸 바로 아래
+                    a,b=asf[dif+7],asf[dif+7+p2]
+                    if not a or not b:continue
+                    if p2 and (a>4)!=(b>4):continue  # 눕힌 팩은 양쪽 받침 높이가 같아야 함
                 asd=asf[:]
-                asd[dif:dif+p2]=[p]*p2
+                # p2가 1이면 오른쪽 칸에도 같은 팩 번호를 넣음
+                asd[dif]=asd[dif+p2]=p
                 asd=tuple(asd)
                 if asd not in mapp:
                     mapp[asd]=ast,[dex,dif]
