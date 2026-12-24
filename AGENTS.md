@@ -6,3 +6,5 @@
 - 과제 규칙은 [지역별 과제지와 폼지](materials/README.md)를 확인한다. 추가로 재사용할 만한 검증 결과는 관련 문서에 기록하고, GitHub에 푸시할 때는 해당 작업의 변경만 포함한다.
 
 [충남 A·B·C 알고리즘 인수인계](docs/chungnam-algorithm-handover.md)에 기본코드 패턴, 연습용 배치와 재현 기준, DART Studio·PLC 연결 사항을 정리했다.
+
+두 층 이상을 쌓는 파레트의 `jjs()`를 작성할 때는 [다층 파레트 예제와 인덱스 규칙](docs/multilayer-jjs.md)에서 층 순서, 통과 조건, 도착 층을 확인한다.
