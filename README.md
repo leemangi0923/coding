@@ -16,6 +16,8 @@
 
 [DART Studio 기본 로봇 이동 코드](docs/dart-studio-basic-motion.md)에서 그리퍼 선택과 경로 이동 루프를 확인할 수 있다.
 
+[선배 로봇 동작 코드 원본과 해설](docs/senior-robot-motion.md)에서 과제별 위치 테이블, 회전 경로, PLC 연동 방식을 비교할 수 있다.
+
 부산 2·3과제 개정 과제지와 A3 폼지를 기준으로 정리했다.
 n광주·대구 2과제와 충남·충북 3과제는 [지역별 파레트와 경기 규칙](docs/regional-rules.md)에 정리했다.
 n[전체 과제 풀이와 기본 배치 이동 순서](docs/solutions.md)에서 공통 1과제 시뮬레이션과 지역별 정렬 알고리즘을 실행할 수 있다.

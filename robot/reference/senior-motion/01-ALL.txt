@@ -1,0 +1,132 @@
+import time
+t=time.time()
+from heapq import *
+s,m,l=15,34,56
+map_a=[
+s,m,l,
+m,s,m,
+s,l,l,
+l,0,m,
+]
+map_b=[
+0,0,0,
+0,0,0,
+0,0,0,
+0,0,0,
+]
+sp,e1,e2=1,5,8
+pot={1:0,2:6,3:12,4:18, 5:5,6:11,7:17,8:23}
+map_c=[
+0,1,0,0,2,0,
+1,0,0,1,0,0,
+0,0,1,0,0,2,
+0,0,1,0,1,0,
+]
+D_list=[0,0,0,0]
+def route_(mapp,asd,t):
+    load,route=[],[]
+    while mapp[asd]:
+        asd,swap=mapp[asd]
+        load.append(swap)
+    bw=0
+    for fr,ba in load[::-1]:
+        if route and route[-1][-1]==fr:
+            if bw==fr-ba and t:
+                route[-1][-1]=ba
+            else:
+                route[-1]+=[ba]
+        else:
+            route.append([fr,ba])
+        bw=fr-ba
+    return route
+def dfs(st1,st2,mx):
+    it=[0]*8
+    Now=1
+    load=[]
+    drs=[i for i in range(12) if st1[i]]
+    while True:
+        if Now:
+            move=[i for i in range(12) if st1[i]]
+            if len(move)==0:
+                Now=0
+                continue
+            for dex in move:
+                if Now==0:continue
+                if sum(it)+st1[dex]>mx:
+                    Now=0
+                    continue
+                dir=it.index(0)
+                st1[dex],it[dir]=it[dir],st1[dex]
+                load.append([0,dex,6])
+        else:
+            for dex in [i for i in range(8) if it[i]]:
+                dir=drs[0]
+                it[dex],st2[dir]=st2[dir],it[dex]
+                load.append([1,2,dir])
+                drs.pop(0)
+            Now=1
+        if sum(st1)+sum(it)==0:
+            return load,st2
+def ing(st,e):
+    mapp={st:""}
+    load=[(0,0,st,0)]
+    while True:
+        if len(load)==0:
+            return None
+        h,g,ast,bw=heappop(load)
+        g+=1
+        dex=ast.index(3)
+        for j in (1,-1,6,-6):
+            dir=dex+j
+            if (not -1<dir<24) or (abs(j)==1 and dex//6!=dir//6) or ast[dir]:continue
+            asd=list(ast)
+            asd[dex],asd[dir]=asd[dir],asd[dex]
+            asd=tuple(asd)
+            if asd not in mapp:
+                mapp[asd]=ast,[dex,dir]
+                h=abs(dir//6-e//6)+abs(dir%6-e%6)
+                if h==0:
+                    return route_(mapp,asd,0)
+                hk=5 if bw!=j else 0
+                heappush(load,(h+g+hk,g,asd,j))
+def find_load(st,hh):
+    mapp={st:""}
+    load=[(0,0,st)]
+    while 1:
+        h,g,ast=heappop(load)
+        g+=1
+        move=[i for i in range(24) if ast[i]==1]
+        for dex in move:
+            for j in (1,-1,6,-6):
+                dir=dex+j
+                if (not -1<dir<24) or (abs(j)==1 and dex//6!=dir//6) or ast[dir]:continue
+                asd=list(ast)
+                asd[dex],asd[dir]=asd[dir],asd[dex]
+                asd=tuple(asd)
+                if asd not in mapp:
+                    mapp[asd]=ast,[dex,dir]
+                    h=sum(5 for i in hh if asd[i])
+                    if h==0:
+                        return route_(mapp,asd,1)
+                    heappush(load,(h+g,g,asd))
+r1,map_b=dfs(map_a,map_b,120)
+
+st=[i if i==2 else 0 for i in map_c]
+st[pot[sp]]=3
+h1,h2=ing(tuple(st),pot[e1])[0],ing(tuple(st),pot[e2])[0]
+r2=find_load(tuple(map_c),h1+[i for i in h2 if i not in h1])
+
+route_all=[i for i in r1]+[i for i in r2]
+
+paks=[]
+for i in (15,34,56,15):
+    paks+=[map_b.index(i)]
+    map_b[map_b.index(i)]=0
+for i in range(4):
+    pak=map_b[i]
+    if pak<=30:
+        route_all.append([[paks[i]]]+h1+[[i]])
+    else:
+        route_all.append([[paks[i]]]+h2+[[i]])
+
+print(route_all)

@@ -1,0 +1,545 @@
+import time
+t=time.time()
+from heapq import *
+begin_blend(3)
+drl_report_line(0)
+ser=serial_open("COM")
+set_accx(3000,280),set_velx(2200,280)
+def R(n1,bk,c):
+    sc=bk if bk<60 else 60
+    m=chr(5)+'00RSB06%DW'+str(1000+n1)[1:]+('0'+hex(sc)[2:])[-2:]+chr(4)
+    serial_write(ser,m.encode());wait(0.045)
+    rx=ser.read(ser.inWaiting()).decode()[10:-1]
+    cal=[int(rx[i*4:i*4+4],16) for i in range(len(rx)//4)]
+    return cal+R(n1+60,bk-60,c) if bk>60 else cal if c else cal[0]
+def W(n1,n2):
+    m=chr(5)+'00WSS0106%DW'+str(1000+n1)[1:]+('000'+str(hex(n2)[2:]))[-4:]+chr(4)
+    serial_write(ser,m.encode());wait(0.045)
+    rx=ser.read(ser.inWaiting()).decode()[10:-1]
+def MR(n1):
+    m=chr(5)+'00RSS0106%MX'+str(1000+n1)[1:]+chr(4)
+    serial_write(ser,m.encode());wait(0.045)
+    rx=ser.read(ser.inWaiting()).decode()
+    return int(rx[11])
+def hold(n1,n2):
+    wait(0.1)
+    if n1:
+        if n2:
+            set_tool_digital_outputs([4,-5])
+        else:
+            set_tool_digital_outputs([-4,5])
+    else:
+        if n2:
+            set_digital_output(1)
+        else:
+            set_digital_output(-1)
+    wait(0.3)
+while R(1,1,0):
+    wait(0.1)
+    x=R(999,1,0)
+    if x:
+        if x==1:movej([0,0,0,0,0,0],50,50,)
+        if x==2:movej([90,0,90,0,0,0],50,50,)
+        if x==3:movej([90,0,90,90,-90,90],50,50,)
+        if x==4:movej([90,0,90,90,-90,-90],50,50,)
+        if x==5:hold(1,1)
+        if x==6:hold(1,0)
+        if x==7:set_digital_output(1)
+        if x==8:set_digital_output(-1)
+        W(999,0)
+    if MR(1):
+        while 1:
+            if check_motion()==0:
+                amovel([200,0,0,0,0,0,],70,70,mod=1)
+            if MR(1)==0:
+                stop(DR_SSTOP)
+                break
+    if MR(2):
+        while 1:
+            if check_motion()==0:
+                amovel([-200,0,0,0,0,0,],70,70,mod=1)
+            if MR(2)==0:
+                stop(DR_SSTOP)
+                break
+    if MR(3):
+        while 1:
+            if check_motion()==0:
+                amovel([0,200,0,0,0,0,],70,70,mod=1)
+            if MR(3)==0:
+                stop(DR_SSTOP)
+                break
+    if MR(4):
+        while 1:
+            if check_motion()==0:
+                amovel([0,-200,0,0,0,0,],70,70,mod=1)
+            if MR(4)==0:
+                stop(DR_SSTOP)
+                break
+    if MR(5):
+        while 1:
+            if check_motion()==0:
+                amovel([0,0,200,0,0,0,],70,70,mod=1)
+            if MR(5)==0:
+                stop(DR_SSTOP)
+                break
+    if MR(6):
+        while 1:
+            if check_motion()==0:
+                amovel([0,0,-200,0,0,0,],70,70,mod=1)
+            if MR(6)==0:
+                stop(DR_SSTOP)
+                break
+if R(2,1,0):
+    W(2,0)
+    wait(0.4)
+    exit()
+sta=stb=stc=all=0
+def A():
+    global sta,route_a
+    def route_(mapp,asd):
+        load,route=[], []
+        while mapp[asd]:
+            asd,swap=mapp[asd]
+            load.append(swap)
+        return load[::-1]
+    def pall(st,end,t):
+        hh=[i for i in (range(30,45) if t else range(30)) if end[i]]
+        mapp={st:""}
+        load=[(0,0,st)]
+        w=[0,1,1,1,1,1,1,1,1,2,2,2,2,3,3,3,3,]
+        while 1:
+            h,g,ast=heappop(load)
+            g+=1
+            move=[ast.index(i) for i in range(1,17) if ast.index(i)!=end.index(i) or i>=13] or [ast.index(i) for i in range(13,17)]
+            for dex in move:
+                if dex//15 and ast[dex-15]:continue
+                if ast[dex]>=13:
+                    p2=ast.index(ast[dex],ast.index(ast[dex])+1)
+                    if dex//15 and ast[p2-15]:continue
+                ba=[]
+                for dir in range(30,45) if ast[dex]<13 else range(30):
+                    if ast[dex]<13:
+                        if ast[dir-15]:continue
+                        if ast[dir] and ((ast[dex]<=4 and ast[dir]<=4) or (ast[dex]>=5 and ast[dir]>=5)):continue
+                        asd=list(ast)
+                        asd[dex],asd[dir]=asd[dir],asd[dex]
+                        asd=tuple(asd)
+                        ba.append([asd,[dex,dir]])
+                    else:
+                        if ast[dir] not in (0,ast[dex]) or ast[dir+15] in (0,ast[dex]):continue
+                        for j in (5,1) if dir%15//5!=2 else (1,):
+                            if dir%5==4 and j==1:continue
+                            drr=dir+j
+                            if ast[drr] not in (0,ast[dex]) or ast[drr+15] in (0,ast[dex]):continue
+                            if w[ast[dir+15]]!=w[ast[drr+15]] or (dir<15 and w[ast[dir+30]]!=w[ast[drr+30]]):continue
+                            asd=list(ast)
+                            asd[dex],asd[dir]=asd[dir],asd[dex]
+                            dd=dex if dir==p2 else p2
+                            asd[dd],asd[drr]=asd[drr],asd[dd]
+                            asd=tuple(asd)
+                            ba.append([asd,[dex,dir,j]])
+                for k in ba:
+                    dsd,swap=k
+                    if dsd not in mapp:
+                        mapp[dsd]=ast,swap
+                        h=sum(25 for i in hh if dsd[i]!=end[i])
+                        if h==0:
+                            return route_(mapp,dsd),dsd
+                        heappush(load,(h+g,g,dsd))
+    route_a1,asd=pall(tuple(map_a),tuple(end_a),1)
+    route_a2,asd=pall(asd,tuple(end_a),0)
+    route_a=route_a1+route_a2
+    sta=1
+def B():
+    global stb,route_b
+    end_b=[
+    0,0,0,0,0,0,
+    0,0,0,1,0,0,
+    0,0,2,3,0,0,
+    0,0,4,5,0,0,
+    0,0,0,0,0,0,
+    0,0,0,0,0,0,
+        ]
+    def route_(mapp,asd,t):
+        load,route=[], []
+        while mapp[asd]:
+            asd,swap=mapp[asd]
+            load.append(swap)
+        if t==0:return load[::-1]
+        for j in load[::-1]:
+            swap=j[:-1]
+            m=j[-1]
+            if m==3 and route and route[-1][-1]==swap[0]:
+                route[-1]+=swap[1:]
+            else:
+                route.append(swap)
+        return route
+    def fs(dex,dir):
+        p1,p2=[],[]
+        for j in (1,-1,6,-6):
+            if dex+j not in (7,8,10,13,16,19,22,25,28,27):
+                p1.append(dex+j)
+            if dir+j not in (7,8,10,13,16,19,22,25,28,27):
+                p2.append(dir+j)
+        return [i for i in p1 if i in p2]
+    def pall(st,end,t):
+        mapp={st:""}
+        load=[(0,0,st,-1)]
+        rw=[[1, 2, 3, 4, 5, 6, 2, 0, 0, 5, 0, 7, 3, 0, 7, 6, 0, 8, 4, 0, 8, 7, 0, 9, 5, 0, 9, 0, 0, 10, 6, 7, 8, 9, 10, 11], [2, 1, 2, 3, 4, 5, 3, 0, 0, 4, 0, 6, 4, 0, 6, 5, 0, 7, 5, 0, 7, 6, 0, 8, 6, 0, 8, 0, 0, 9, 7, 8, 9, 10, 11, 10], [3, 2, 1, 2, 3, 4, 4, 0, 0, 3, 0, 5, 5, 0, 5, 4, 0, 6, 6, 0, 6, 5, 0, 7, 7, 0, 7, 0, 0, 8, 8, 9, 8, 9, 10, 9], [4, 3, 2, 1, 2, 3, 5, 0, 0, 2, 0, 4, 6, 0, 4, 3, 0, 5, 7, 0, 5, 4, 0, 6, 8, 0, 6, 0, 0, 7, 9, 8, 7, 8, 9, 8], [5, 4, 3, 2, 1, 2, 6, 0, 0, 3, 0, 3, 7, 0, 5, 4, 0, 4, 8, 0, 6, 5, 0, 5, 9, 0, 7, 0, 0, 6, 10, 9, 8, 9, 8, 7], [6, 5, 4, 3, 2, 1, 7, 0, 0, 4, 0, 2, 8, 0, 6, 5, 0, 3, 9, 0, 7, 6, 0, 4, 10, 0, 8, 0, 0, 5, 11, 10, 9, 8, 7, 6], [2, 3, 4, 5, 6, 7, 1, 0, 0, 6, 0, 8, 2, 0, 8, 7, 0, 9, 3, 0, 9, 8, 0, 10, 4, 0, 8, 0, 0, 11, 5, 6, 7, 8, 9, 10], [99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99], [99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99], [5, 4, 3, 2, 3, 4, 6, 0, 0, 1, 0, 5, 7, 0, 3, 2, 0, 6, 8, 0, 4, 3, 0, 7, 9, 0, 5, 0, 0, 8, 8, 7, 6, 7, 8, 9], [99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99], [7, 6, 5, 4, 3, 2, 8, 0, 0, 5, 0, 1, 9, 0, 7, 6, 0, 2, 10, 0, 8, 7, 0, 3, 11, 0, 9, 0, 0, 4, 10, 9, 8, 7, 6, 5], [3, 4, 5, 6, 7, 8, 2, 0, 0, 7, 0, 9, 1, 0, 9, 8, 0, 10, 2, 0, 8, 9, 0, 11, 3, 0, 7, 0, 0, 10, 4, 5, 6, 7, 8, 9], [99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99], [7, 6, 5, 4, 5, 6, 8, 0, 0, 3, 0, 7, 9, 0, 1, 2, 0, 8, 8, 0, 2, 3, 0, 9, 7, 0, 3, 0, 0, 8, 6, 5, 4, 5, 6, 7], [6, 5, 4, 3, 4, 5, 7, 0, 0, 2, 0, 6, 8, 0, 2, 1, 0, 7, 9, 0, 3, 2, 0, 8, 8, 0, 4, 0, 0, 9, 7, 6, 5, 6, 7, 8], [99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99], [8, 7, 6, 5, 4, 3, 9, 0, 0, 6, 0, 2, 10, 0, 8, 7, 0, 1, 11, 0, 9, 8, 0, 2, 10, 0, 8, 0, 0, 3, 9, 8, 7, 6, 5, 4], [4, 5, 6, 7, 8, 9, 3, 0, 0, 8, 0, 10, 2, 0, 8, 9, 0, 11, 1, 0, 7, 8, 0, 10, 2, 0, 6, 0, 0, 9, 3, 4, 5, 6, 7, 8], [99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99], [8, 7, 6, 5, 6, 7, 9, 0, 0, 4, 0, 8, 8, 0, 2, 3, 0, 9, 7, 0, 1, 2, 0, 8, 6, 0, 2, 0, 0, 7, 5, 4, 3, 4, 5, 6], [7, 6, 5, 4, 5, 6, 8, 0, 0, 3, 0, 7, 9, 0, 3, 2, 0, 8, 8, 0, 2, 1, 0, 9, 7, 0, 3, 0, 0, 8, 6, 5, 4, 5, 6, 7], [99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99], [9, 8, 7, 6, 5, 4, 10, 0, 0, 7, 0, 3, 11, 0, 9, 8, 0, 2, 10, 0, 8, 9, 0, 1, 9, 0, 7, 0, 0, 2, 8, 7, 6, 5, 4, 3], [5, 6, 7, 8, 9, 10, 4, 0, 0, 9, 0, 11, 3, 0, 7, 8, 0, 10, 2, 0, 6, 7, 0, 9, 1, 0, 5, 0, 0, 8, 2, 3, 4, 5, 6, 7], [99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99], [9, 8, 7, 6, 7, 8, 8, 0, 0, 5, 0, 9, 7, 0, 3, 4, 0, 8, 6, 0, 2, 3, 0, 7, 5, 0, 1, 0, 0, 6, 4, 3, 2, 3, 4, 5], [99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99], [99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99], [10, 9, 8, 7, 6, 5, 11, 0, 0, 8, 0, 4, 10, 0, 8, 9, 0, 3, 9, 0, 7, 8, 0, 2, 8, 0, 6, 0, 0, 1, 7, 6, 5, 4, 3, 2], [6, 7, 8, 9, 10, 11, 5, 0, 0, 8, 0, 10, 4, 0, 6, 7, 0, 9, 3, 0, 5, 6, 0, 8, 2, 0, 4, 0, 0, 7, 1, 2, 3, 4, 5, 6], [7, 8, 9, 8, 9, 10, 6, 0, 0, 7, 0, 9, 5, 0, 5, 6, 0, 8, 4, 0, 4, 5, 0, 7, 3, 0, 3, 0, 0, 6, 2, 1, 2, 3, 4, 5], [8, 9, 8, 7, 8, 9, 7, 0, 0, 6, 0, 8, 6, 0, 4, 5, 0, 7, 5, 0, 3, 4, 0, 6, 4, 0, 2, 0, 0, 5, 3, 2, 1, 2, 3, 4], [9, 10, 9, 8, 9, 8, 8, 0, 0, 7, 0, 7, 7, 0, 5, 6, 0, 6, 6, 0, 4, 5, 0, 5, 5, 0, 3, 0, 0, 4, 4, 3, 2, 1, 2, 3], [10, 11, 10, 9, 8, 7, 9, 0, 0, 8, 0, 6, 8, 0, 6, 7, 0, 5, 7, 0, 5, 6, 0, 4, 6, 0, 4, 0, 0, 3, 5, 4, 3, 2, 1, 2], [11, 10, 9, 8, 7, 6, 10, 0, 0, 9, 0, 5, 9, 0, 7, 8, 0, 4, 8, 0, 6, 7, 0, 3, 7, 0, 5, 0, 0, 2, 6, 5, 4, 3, 2, 1]]
+        while 1:
+            h,g,ast,der=heappop(load)
+            g+=1
+            move=[ast.index(i) for i in range(1,6)]
+            for dex in move:
+                hk=(50 if t else 0) if dex!=der else 0
+                num=ast.count(ast[dex])-1
+                if num==3:
+                    node=[j for j in range(36) if j not in (7,8,10,13,16,19,22,25,27,28) and (j//6==dex//6 or j%6==dex%6)]
+                else:
+                    node=[]
+                    for j in (2,-2,12,-12,1,-1,6,-6,5,-5,7,-7) if num else (1,-1,6,-6):
+                        dir=dex+j
+                        if (not -1<dir<36) or (abs(j) in (1,2) and dex//6!=dir//6):continue
+                        if dir in (7,8,10,13,16,19,22,25,27,28) or (abs(j) in (5,7) and (abs(dex//6-dir//6)!=1 or abs(dex%6-dir%6)!=1)):continue
+                        if num==1:
+                            if abs(j) in (2,12):
+                                if ast[dex+j//2] or dex+j//2 in (7,8,10,13,16,19,22,25,27,28):continue
+                            elif abs(j) in (5,7):
+                                p=fs(dex,dir)
+                                if sum(1 for i in p if ast[i]):continue
+                        node.append(dir)
+                for dir in node:
+                    if ast[dir]:continue
+                    asd=list(ast)
+                    asd[dex],asd[dir]=asd[dir],asd[dex]
+                    if asd[dir+36]==ast[dex]:
+                        asd[dir+36]=0
+                    asd=tuple(asd)
+                    if asd not in mapp:
+                        if t:
+                            if num in (1,2) and abs(dex-dir) in (5,7):
+                                p=fs(dex,dir)
+                                mapp[asd]=ast,[dex,p[0],dir,num]
+                            else:
+                                mapp[asd]=ast,[dex,dir,num]
+                        else:
+                            mapp[asd]=ast,[dex,dir]
+                        if t:
+                            h=sum(asd.count(i)-1 for i in range(1,6))*99
+                        else:
+                            h=0
+                            for i in range(1,6):
+                                f,e=asd.index(i),end.index(i)
+                                if f!=e:
+                                    h+=(rw[f][e]-1)*2.5
+                        if h==0:
+                            return route_(mapp,asd,t),asd
+                        heappush(load,(h+g+hk,g,asd,dir))
+    route_b1,asd=pall(tuple(map_b),tuple(end_b),1)
+    route_b2,asd=pall(asd,tuple(end_b),0)
+    route_b=route_b1+route_b2
+    stb=1
+def C():
+    global stc,route_c
+    end_c=[
+    0,0,0,0,
+    0,0,0,0,
+    
+    0,0,8,0,
+    7,7,8,0,
+    
+    6,5,4,0,
+    1,2,3,0,
+        ]
+    def route_(mapp,asd):
+        load,route=[], []
+        while mapp[asd]:
+            asd,swap=mapp[asd]
+            load.append(swap)
+        for fr,ba in load[::-1]:
+            if route and route[-1][-1]==fr:
+                if bw in (fr-ba,(fr-ba)//2):
+                    route[-1][-1]=ba
+                else:
+                    route[-1]+=[ba]
+            else:
+                route.append([fr,ba])
+            bw=fr-ba
+            if bw in (2,-2):
+                bw//=2
+        return route
+    def pall(st,end):
+        mapp={st:""}
+        load=[(0,0,st,0,-1)]
+        H=[0,40,40,40,40,60,60,20,20]
+        while 1:
+            h,g,ast,nexts,der=heappop(load)
+            g+=1
+            move=[ast.index(i) for i in range(1,9)] if nexts!=1 else [der]
+            for dex in move:
+                if (dex//8 and ast[dex-8]) or (dex//8==2 and ast[dex-16]):continue
+                if ast[dex]>=7:
+                    p2=ast.index(ast[dex],ast.index(ast[dex])+1)
+                    if (dex//8 and ast[p2-8]) or (dex//8==2 and ast[p2-16]):continue
+                for j in (2,-2,1,-1,8,-8) if ast[dex]==8 else (2,-2,1,-1,4,-4,8,-8):
+                    dir=dex+j
+                    if (not -1<dir<24) or (abs(j) in (2,1) and dex//4!=dir//4) or (abs(j) not in (4,8) and dex//8!=dir//8):continue
+                    if ast[dir] not in (0,ast[dex]):continue
+                    if ast[dex]>=7:
+                        drr=p2+j
+                        if (not -1<drr<24) or ast[drr]:continue
+                        if (ast[dex]==7 and dir//4!=drr//4) or (ast[dex]==8 and dir%4!=drr%4):continue
+                    asd=list(ast)
+                    asd[dex],asd[dir]=asd[dir],asd[dex]
+                    a=sum(H[asd[j]] for j in range(dir%8,24,8))
+                    if a>80:continue
+                    if abs(j)==2:
+                        a1=sum(H[asd[j]] for j in range((dex+j//2)%8,24,8))
+                        if a1+H[ast[dex]]>80:continue
+                    if ast[dex]>=7:
+                        dd=dex if dir==p2 else p2
+                        asd[dd],asd[drr]=asd[drr],asd[dd]
+                        b=sum(H[asd[j]] for j in range(drr%8,24,8))
+                        if b>80:continue
+                        if abs(j)==2:
+                            b1=sum(H[asd[j]] for j in range((p2+j//2)%8,24,8))
+                            if b1+H[ast[dex]]>80:continue
+                    asd=tuple(asd)
+                    if asd not in mapp:
+                        mapp[asd]=ast,[dex,dir]
+                        h=0
+                        for i in range(1,9):
+                            f,e=asd.index(i),end.index(i)
+                            if f!=e:
+                                h+=(abs(f%8//4-e%8/4)+abs(f%4-e%4)+abs(f//8-e//8))*(7 if e//8==2 else 4)
+                        if h==0:
+                            return route_(mapp,asd)
+                        nextx=0
+                        if dir//8!=2:
+                            nextx=1 if asd[dir+8]==0 else 0
+                            if ast[dex]>=7:
+                                nextx=1 if asd[drr+8]==0 else 0
+                                if nextx and asd[drr+8]:
+                                    nextx=0
+                                if a!=b:
+                                    nextx=1
+                        heappush(load,(h+g,g,asd,nextx,dir))
+    route_c=pall(tuple(map_c),tuple(end_c))
+    stc=1
+def a_move(rt,asd):
+    pos_a=[posx(415.85, 398.02, 135.38, 180, -90, 180)]*15
+    pos_g=[posx(410.78, 398.02, 191.68, 180, -90, 0)]*15
+    pos_g0=[posx(441.98, 365.02, 189.36, 90, 90, -180)]*15
+    for i in range(1,15):
+        pos_a[i]=trans(pos_a[i-5],[0.6,40.1,0,0,0,0]) if i%5==0 else trans(pos_a[i-1],[-39.95,0.7,-0.05,0,0,0,])
+        pos_g[i]=trans(pos_g[i-5],[0.7,40.1,0.35,0,0,0]) if i%5==0 else trans(pos_g[i-1],[-39.95,0.75,-0.05,0,0,0,])
+        pos_g0[i]=trans(pos_g0[i-5],[0.7,40.05,0.2,0,0,0]) if i%5==0 else trans(pos_g0[i-1],[-39.95,0.55,-0.05,0,0,0,])
+    movej(posj(63.39, 25.01, 81.47, 80.97, -63.43, -73.38),300,300)
+    H=[0,50,50,50,50,50,50,50,50,60,60,60,60,20,20,20,20,]
+    for i in rt:
+        dex,dir=i[:2]
+        dx,dr=dex%15,dir%15
+        if len(i)==2:
+            if asd[dir]==0:
+                pos,n=[pos_a,0] if asd[dex]>=5 else [pos_g,1]
+                pp=ikin(trans(pos[dx],[0,0,150,0,0,0,]),3)
+                movej(pp,450,400)
+                movel(trans(pos[dx],[0,0,H[asd[dex]],0,0,0,]))
+                hold(n,1)
+                W(100+dex,0)
+                movel(trans(pos[dx],[0,0,H[asd[dex]]+130,0,0,0,]),r=20)
+                movel(trans(pos[dr],[0,0,H[asd[dex]]+130,0,0,0,]),r=20)
+                movel(trans(pos[dr],[0,0,H[asd[dex]],0,0,0,]),1400,1000)
+                hold(n,0)
+                W(100+dir,asd[dex])
+                movel(trans(pos[dr],[0,0,150,0,0,0,]),r=20)
+            else:
+                pos1,n1,pos2,n2=[pos_a,0,pos_g,1] if asd[dex]>=5 else [pos_g,1,pos_a,0]
+                pp=ikin(trans(pos1[dx],[0,0,150,0,0,0,]),3)
+                movej(pp,450,400)
+                movel(trans(pos1[dx],[0,0,H[asd[dex]],0,0,0,]))
+                hold(n1,1)
+                W(100+dex,0)
+                movel(trans(pos1[dx],[0,0,H[asd[dex]]+130,0,0,0,]),r=20)
+                
+                pp=ikin(trans(pos2[dr],[0,0,150,0,0,0,]),3)
+                movej(pp,900,600)
+                movel(trans(pos2[dr],[0,0,H[asd[dir]],0,0,0,]))
+                hold(n2,1)
+                W(100+dir,0)
+                movel(trans(pos2[dr],[0,0,H[asd[dir]]+130,0,0,0,]),r=20)
+                movel(trans(pos2[dx],[0,0,H[asd[dir]]+130,0,0,0,]),r=20)
+                movel(trans(pos2[dx],[0,0,H[asd[dir]],0,0,0,]),1400,1000)
+                hold(n2,0)
+                W(100+dex,asd[dir])
+                movel(trans(pos2[dx],[0,0,H[asd[dir]]+130,0,0,0,]),r=20)
+                
+                pp=ikin(trans(pos1[dr],[0,0,H[asd[dex]]+130,0,0,0,]),3)
+                movej(pp,900,600)
+                movel(trans(pos1[dr],[0,0,H[asd[dex]],0,0,0,]),1400,1000)
+                hold(n1,0)
+                W(100+dir,asd[dex])
+                movel(trans(pos1[dr],[0,0,150,0,0,0,]),r=20)
+            asd[dex],asd[dir]=asd[dir],asd[dex]
+        else:
+            p2=asd.index(asd[dex],asd.index(asd[dex])+1)
+            pos1=pos_g0 if abs(dex-p2)==1 else pos_g
+            bw=i[-1]
+            pos2=pos_g0 if bw==1 else pos_g
+            fh,eh=sum(H[asd[j]] for j in range(dx,45,15)),sum(H[asd[j]] for j in range(dr,45,15))
+            if dr not in (dx,p2%15):
+                eh+=20
+            pp=ikin(trans(pos1[dx],[0,0,150,0,0,0,]),3)
+            movej(pp,450,400)
+            movel(trans(pos1[dx],[0,0,fh,0,0,0,]))
+            hold(1,1)
+            W(100+dex,0)
+            W(100+p2,0)
+            movel(trans(pos1[dx],[0,0,160,0,0,0,]),r=20)
+            pp=ikin(trans(pos2[dr],[0,0,160,0,0,0,]),3)
+            movej(pp,450,400)
+            movel(trans(pos2[dr],[0,0,eh,0,0,0,]),1400,1000)
+            hold(1,0)
+            W(100+dir,asd[dex])
+            W(100+dir+bw,asd[dex])
+            movel(trans(pos2[dr],[0,0,150,0,0,0,]),r=20)
+            asd[dex],asd[dir]=asd[dir],asd[dex]
+            p2=dex if dir==p2 else p2
+            asd[p2],asd[dir+bw]=asd[dir+bw],asd[p2]
+def b_move(rt,asd):
+    pos_a=[posx(133.34, 436.61, 135.76, 180, -90, 180)]*36
+    pos_g=[posx(132.09, 437.14, 190.64, 0, 90, 180)]*36
+    pos_g0=[posx(441.98, 365.02, 229.36, 90, 90, -180)]*15
+    for i in range(1,36):
+        pos_a[i]=trans(pos_a[i-6],[0.6,40.15,0.5,0,0,0]) if i%6==0 else trans(pos_a[i-1],[-40.0,0.95,-0.05,0,0,0,])
+        pos_g[i]=trans(pos_g[i-6],[0.6,40.15,0.5,0,0,0]) if i%6==0 else trans(pos_g[i-1],[-40.0,0.95,-0.05,0,0,0,])
+    movej(posj(97.79, 23.06, 97.18, 92.88, -95.79, -61.74),300,300)
+    for i in rt:
+        dex,dir=i[0],i[-1]
+        pos,n=[pos_a,0] if asd[dex]<=3 else [pos_g,1]
+        h=50 if asd[dex] in (3,5) else 40
+        movejx(trans(pos[dex],[0,0,100,0,0,0]),700,500,sol=3)
+        movel(trans(pos[dex],[0,0,h,0,0,0]))
+        hold(n,1)
+        W(200+dex,0)
+        xx=0 if n else -0.4
+        for j in i:
+            movel(trans(pos[j],[xx,0,h+60,0,0,0]),r=20)
+        wait(0.1)
+        movel(trans(pos[dir],[xx,0,h,0,0,0]),1400,1000)
+        hold(n,0)
+        W(200+dir,asd[dex])
+        movel(trans(pos[dir],[0,0,100,0,0,0]),r=20)
+        if R(400+dir,1,0)==asd[dex]:
+            W(400+dir,0)
+        asd[dex],asd[dir]=asd[dir],asd[dex]
+def c_move(rt,asd):
+    pos_a=[posx(-118.38, 516.15, 134.64, 0, -90, -180)]*8
+    pos_g=[posx(-155.97, 482.57, 189.61, 90, 90, -180)]*8
+    pos_g0=[posx(-119.82, 512.29, 189.64, 180, 90, 180)]*8
+    for i in range(1,8):
+        pos_a[i]=trans(pos_a[i-4],[-40,0.8,0,0,0,0,]) if i%4==0 else trans(pos_a[i-1],[-0.6,-39.9,0,0,0,0,])
+        pos_g0[i]=trans(pos_g0[i-4],[-40,0.8,0,0,0,0,]) if i%4==0 else trans(pos_g0[i-1],[-0.6,-39.9,0,0,0,0,])
+        pos_g[i]=trans(pos_g[i-4],[-40,0.8,0,0,0,0,]) if i%4==0 else trans(pos_g[i-1],[-0.6,-39.9,0,0,0,0,])
+    movej(posj(92.77, 11.47, 97.62, 89.5, 86.89, 73.04),300,300)
+    H=[0,40,40,40,40,60,60,20,20,]
+    for i in rt:
+        dex,dir=i[0],i[-1]
+        dx,dr=dex%8,dir%8
+        ff,ee=sum(H[asd[j]] for j in range(dx,24,8)),sum(H[asd[j]] for j in range(dr,24,8))
+        if asd[dex]<7:
+            ee+=H[asd[dex]]
+            pos,n=[pos_a,0] if asd[dex]>=5 else [pos_g0,1]
+            movejx(trans(pos[dx],[0,0,130,0,0,0]),700,500,sol=2)
+            movel(trans(pos[dx],[0,0,ff,0,0,0]))
+            hold(n,1)
+            base=300 if dx//4==0 else 350
+            W(base+(ff-20)//20*4+dx%4,0)
+            movel(trans(pos[dx],[0,0,90,0,0,0]),r=20)
+            bx=dx
+            for j in i[1:]:
+                if j%8!=bx:
+                    bx=j%8
+                    movel(trans(pos[j%8],[0,0,90,0,0,0]),r=20)
+            wait(0.1)
+            movel(trans(pos[dr],[0,0,ee,0,0,0]),1400,1000)
+            hold(n,0)
+            base=300 if dr//4==0 else 350
+            W(base+(ee-20)//20*4+dr%4,asd[dex])
+            movel(trans(pos[dr],[0,0,130,0,0,0]),r=20)
+            asd[dex],asd[dir]=asd[dir],asd[dex]
+        else:
+            p2=asd.index(asd[dex],asd.index(asd[dex])+1)
+            if dr not in (dx,p2%8):
+                ee+=20
+            pos,n=[pos_g0,1] if asd[dex]==7 else [pos_g,1]
+            movejx(trans(pos[dx],[0,0,130,0,0,0]),700,500,sol=2)
+            movel(trans(pos[dx],[0,0,ff,0,0,0]))
+            hold(n,1)
+            base=300 if dx//4==0 else 350
+            W(base+(ff-20)//20*4+dx%4,0)
+            if asd[dex]==8:
+                W(350+(ff-20)//20*4+dx%4,0)
+            movel(trans(pos[dx],[0,0,90,0,0,0]),r=20)
+            bx=dx
+            for j in i[1:]:
+                if j%8!=bx:
+                    bx=j%8
+                    movel(trans(pos[j%8],[0,0,90,0,0,0]),r=20)
+            wait(0.1)
+            movel(trans(pos[dr],[0,0,ee,0,0,0]),1400,1000)
+            hold(n,0)
+            base=300 if dr//4==0 else 350
+            W(base+(ee-20)//20*4+dr%4,asd[dex])
+            if asd[dex]==8:
+                W(350+(ee-20)//20*4+dr%4,asd[dex])
+            movel(trans(pos[dr],[0,0,130,0,0,0]),r=20)
+            asd[dex],asd[dir]=asd[dir],asd[dex]
+            p2=dex if dir==p2 else p2
+            bw=1 if asd[dir]==7 else 4
+            asd[p2],asd[dir+bw]=asd[dir+bw],asd[p2]
+if R(11,1,0):
+    W(90,1)
+    W(73,2)
+    W(11,0)
+    set_tool_digital_outputs([-4,5]);set_digital_output(-1)
+    a_move([[38, 40], [40, 42], [20, 26, 1], [35, 37], [26, 25, 1], [42, 35], [4, 22, 1], [18, 20, 1], [34, 42], [32, 34], [30, 33], [24, 18, 1], [39, 43], [25, 28, 1], [41, 39], [30, 41], [22, 23, 1], [18, 26, 1], [23, 19, 5], [28, 18, 5], [20, 28, 1], [26, 3, 1]] , [0, 0, 0, 0, 16, 0, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 13, 13, 14, 14, 0, 0, 15, 0, 0, 0, 0, 15, 1, 0, 2, 9, 10, 5, 4, 0, 3, 11, 6, 7, 8, 0, 12])
+    b_move([[0, 6], [17, 12], [3, 2], [2, 14], [14, 15, 9], [9, 3, 4], [4, 5, 11], [11, 23], [23, 35], [6, 18], [18, 20], [20, 21, 15], [15, 3], [3, 5], [5, 17], [17, 23], [12, 18], [18, 30], [30, 32], [32, 34], [24, 30, 32], [32, 20], [20, 21, 15], [15, 3], [3, 5], [5, 11], [26, 32, 30], [30, 32], [32, 33], [33, 21], [21, 9], [9, 3, 4], [4, 5], [34, 33], [33, 32, 26], [26, 20, 21], [21, 9], [9, 15], [15, 21], [35, 34], [34, 33], [33, 32], [32, 26], [26, 20], [23, 17], [5, 4], [11, 5], [17, 11], [4, 3], [3, 2], [5, 4], [4, 3], [3, 9], [9, 15], [15, 14], [2, 3], [3, 9], [11, 5], [21, 15], [20, 21], [14, 20], [5, 4], [4, 3], [15, 14], [9, 15], [3, 9], [20, 26], [14, 20], [15, 14], [21, 15], [20, 21], [26, 20]] , [1, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 4, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 2, 1, 0, 0, 5, 0, 4, 5, 0, 3, 1, 0, 0, 0, 0, 4, 2, 0, 1, 0, 0, 0, 0, 0, 0, 2, 0, 4, 0, 5, 3])
+    c_move([[14, 10], [21, 23], [19, 15], [10, 11, 19], [20, 12, 14, 10], [15, 13, 21], [10, 14], [8, 20], [9, 10], [16, 12], [10, 8, 16], [14, 10, 9, 17], [18, 2, 1], [23, 22], [19, 18], [1, 2, 10]] , [0, 0, 0, 0, 0, 0, 0, 0, 1, 6, 0, 0, 0, 0, 4, 0, 7, 7, 8, 2, 5, 3, 8, 0])
+    W(99,int(time.time()-t))
+    W(90,1)
+    W(73,3)
+    wait(0.4)
+    exit()
+if R(73,1,0):
+    W(90,1)
+    W(73,2)
+    amovej([90,0,90,90,-90,90],300,300)
+    map_a=R(100,45,1)
+    end_a=R(150,45,1)
+    map_b=R(200,36,1)+R(400,36,1)
+    map_c=R(500,24,1)
+    thread_run(A)
+    thread_run(B)
+    thread_run(C)
+    set_tool_digital_outputs([-4,5]);set_digital_output(-1)
+    while 1:
+        if all==3:
+            W(99,int(time.time()-t))
+            W(90,1)
+            W(73,3)
+            wait(0.4)
+            exit()
+        if sta:
+            sta=0
+            all+=1
+            a_move(route_a,map_a)
+        if stb:
+            stb=0
+            all+=1
+            b_move(route_b,map_b)
+        if stc:
+            stc=0
+            all+=1
+            c_move(route_c,map_c)
+serial_close(ser)
