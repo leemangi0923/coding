@@ -8,3 +8,5 @@
 [충남 A·B·C 알고리즘 인수인계](docs/chungnam-algorithm-handover.md)에 기본코드 패턴, 연습용 배치와 재현 기준, DART Studio·PLC 연결 사항을 정리했다.
 
 두 층 이상을 쌓는 파레트의 `jjs()`를 작성할 때는 [다층 파레트 예제와 인덱스 규칙](docs/multilayer-jjs.md)에서 층 순서, 통과 조건, 도착 층을 확인한다.
+
+대구 2과제 HMI를 작화할 때는 [XP-Builder 재현 가이드](docs/daegu-2-hmi.md)에서 단축키별 조작 순서, 기초검사·동작검사 화면, 눕힌 팩 표시 조건, 층별 PLC 주소와 시뮬레이터 확인 순서를 확인한다.
